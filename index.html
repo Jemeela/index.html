@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Lofi Runner – CLAY Hackathon III</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: linear-gradient(#0a1628, #1a3a5c);
+      color: white;
+      font-family: system-ui, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+    #gameCanvas {
+      background: linear-gradient(#0f2744, #1e4d7b);
+      border: 3px solid #38bdf8;
+      border-radius: 12px;
+      max-width: 100%;
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.4);
+    }
+    #ui {
+      position: absolute;
+      top: 20px;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+    #score {
+      font-size: 28px;
+      font-weight: bold;
+      text-shadow: 0 0 10px #38bdf8;
+    }
+    #gameOver {
+      display: none;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.85);
+      padding: 30px 40px;
+      border-radius: 20px;
+      text-align: center;
+      border: 2px solid #38bdf8;
+      z-index: 20;
+    }
+    #gameOver h2 {
+      font-size: 32px;
+      margin-bottom: 10px;
+      color: #7dd3fc;
+    }
+    #finalScore {
+      font-size: 22px;
+      margin-bottom: 20px;
+    }
+    button {
+      background: #0ea5e9;
+      color: white;
+      border: none;
+      padding: 14px 28px;
+      font-size: 18px;
+      border-radius: 50px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:active { transform: scale(0.95); }
+    .title {
+      position: absolute;
+      top: 12px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 14px;
+      opacity: 0.7;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="title">Lofi Runner • CLAY Hackathon III Free Entry</div>
+  <div id="ui">
+    <div id="score">Score: 0</div>
+  </div>
+
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+  <div id="gameOver">
+    <h2>Frozen!</h2>
+    <div id="finalScore">Score: 0</div>
+    <button onclick="restartGame()">Play Again</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const gameOverScreen = document.getElementById('gameOver');
+    const finalScoreEl = document.getElementById('finalScore');
+
+    // Make canvas responsive
+    function resize() {
+      const maxWidth = Math.min(400, window.innerWidth - 20);
+      const scale = maxWidth / 400;
+      canvas.style.width = maxWidth + 'px';
+      canvas.style.height = (600 * scale) + 'px';
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Game variables
+    let score = 0;
+    let gameRunning = true;
+    let player = { x: 175, y: 500, width: 50, height: 60, speed: 7 };
+    let obstacles = [];
+    let snowflakes = [];
+    let keys = {};
+    let lastObstacle = 0;
+    let lastSnowflake = 0;
+    let difficulty = 1;
+
+    // Controls
+    window.addEventListener('keydown', e => keys[e.key] = true);
+    window.addEventListener('keyup', e => keys[e.key] = false);
+
+    // Touch controls
+    let touchX = null;
+    canvas.addEventListener('touchstart', e => {
+      e.preventDefault();
+      touchX = e.touches[0].clientX;
+    });
+    canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      touchX = e.touches[0].clientX;
+    });
+    canvas.addEventListener('touchend', () => touchX = null);
+
+    function spawnObstacle() {
+      const width = 40 + Math.random() * 40;
+      obstacles.push({
+        x: Math.random() * (canvas.width - width),
+        y: -60,
+        width: width,
+        height: 40,
+        speed: 3 + difficulty * 0.8
+      });
+    }
+
+    function spawnSnowflake() {
+      snowflakes.push({
+        x: Math.random() * (canvas.width - 30),
+        y: -30,
+        size: 20,
+        speed: 2 + Math.random() * 2
+      });
+    }
+
+    function update() {
+      if (!gameRunning) return;
+
+      // Move player
+      if (keys['ArrowLeft'] || keys['a'] || keys['A']) player.x -= player.speed;
+      if (keys['ArrowRight'] || keys['d'] || keys['D']) player.x += player.speed;
+
+      // Touch control
+      if (touchX !== null) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const targetX = (touchX - rect.left) * scaleX - player.width / 2;
+        player.x += (targetX - player.x) * 0.2;
+      }
+
+      // Boundaries
+      player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+
+      // Spawn obstacles
+      if (Date.now() - lastObstacle > 900 - difficulty * 50) {
+        spawnObstacle();
+        lastObstacle = Date.now();
+      }
+
+      // Spawn snowflakes
+      if (Date.now() - lastSnowflake > 1500) {
+        spawnSnowflake();
+        lastSnowflake = Date.now();
+      }
+
+      // Update obstacles
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        obstacles[i].y += obstacles[i].speed;
+        if (obstacles[i].y > canvas.height) {
+          obstacles.splice(i, 1);
+          score += 5;
+        } else if (collision(player, obstacles[i])) {
+          endGame();
+        }
+      }
+
+      // Update snowflakes
+      for (let i = snowflakes.length - 1; i >= 0; i--) {
+        snowflakes[i].y += snowflakes[i].speed;
+        if (snowflakes[i].y > canvas.height) {
+          snowflakes.splice(i, 1);
+        } else if (collision(player, {
+          x: snowflakes[i].x,
+          y: snowflakes[i].y,
+          width: snowflakes[i].size,
+          height: snowflakes[i].size
+        })) {
+          score += 20;
+          snowflakes.splice(i, 1);
+        }
+      }
+
+      // Increase difficulty
+      difficulty = 1 + score / 200;
+      scoreEl.textContent = 'Score: ' + Math.floor(score);
+      score += 0.1; // survival points
+    }
+
+    function collision(a, b) {
+      return a.x < b.x + b.width &&
+             a.x + a.width > b.x &&
+             a.y < b.y + b.height &&
+             a.y + a.height > b.y;
+    }
+
+    function draw() {
+      // Clear
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw player (Lofi)
+      ctx.font = '50px Arial';
+      ctx.fillText('🧊', player.x, player.y + 45);
+
+      // Draw obstacles
+      obstacles.forEach(obs => {
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+        ctx.fillStyle = '#0ea5e9';
+        ctx.fillRect(obs.x + 5, obs.y + 5, obs.width - 10, obs.height - 10);
+      });
+
+      // Draw snowflakes
+      snowflakes.forEach(s => {
+        ctx.font = '24px Arial';
+        ctx.fillText('❄️', s.x, s.y + 20);
+      });
+    }
+
+    function endGame() {
+      gameRunning = false;
+      finalScoreEl.textContent = 'Score: ' + Math.floor(score);
+      gameOverScreen.style.display = 'block';
+    }
+
+    function restartGame() {
+      score = 0;
+      obstacles = [];
+      snowflakes = [];
+      player.x = 175;
+      difficulty = 1;
+      gameRunning = true;
+      gameOverScreen.style.display = 'none';
+      lastObstacle = Date.now();
+      lastSnowflake = Date.now();
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Start
+    lastObstacle = Date.now();
+    lastSnowflake = Date.now();
+    gameLoop();
+  </script>
+</body>
+</html>
