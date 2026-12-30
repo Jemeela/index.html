@@ -104,7 +104,6 @@
     const gameOverScreen = document.getElementById('gameOver');
     const finalScoreEl = document.getElementById('finalScore');
 
-    // Make canvas responsive
     function resize() {
       const maxWidth = Math.min(400, window.innerWidth - 20);
       const scale = maxWidth / 400;
@@ -114,23 +113,20 @@
     resize();
     window.addEventListener('resize', resize);
 
-    // Game variables
     let score = 0;
     let gameRunning = true;
-    let player = { x: 175, y: 500, width: 50, height: 60, speed: 7 };
+    let player = { x: 175, y: 480, width: 55, height: 70, speed: 7 };
     let obstacles = [];
     let snowflakes = [];
     let keys = {};
     let lastObstacle = 0;
     let lastSnowflake = 0;
     let difficulty = 1;
+    let touchX = null;
 
-    // Controls
     window.addEventListener('keydown', e => keys[e.key] = true);
     window.addEventListener('keyup', e => keys[e.key] = false);
 
-    // Touch controls
-    let touchX = null;
     canvas.addEventListener('touchstart', e => {
       e.preventDefault();
       touchX = e.touches[0].clientX;
@@ -141,14 +137,89 @@
     });
     canvas.addEventListener('touchend', () => touchX = null);
 
+    // ===== DRAW WHITE YETI =====
+    function drawYeti(x, y) {
+      // Body (white fluffy)
+      ctx.fillStyle = '#f0f9ff';
+      ctx.beginPath();
+      ctx.ellipse(x + 27, y + 45, 26, 30, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Head
+      ctx.beginPath();
+      ctx.ellipse(x + 27, y + 18, 22, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ears
+      ctx.beginPath();
+      ctx.ellipse(x + 10, y + 8, 8, 10, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(x + 44, y + 8, 8, 10, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eyes
+      ctx.fillStyle = '#1e3a5f';
+      ctx.beginPath();
+      ctx.arc(x + 20, y + 16, 4, 0, Math.PI * 2);
+      ctx.arc(x + 34, y + 16, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Smile
+      ctx.strokeStyle = '#1e3a5f';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x + 27, y + 22, 8, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+
+      // Arms
+      ctx.fillStyle = '#f0f9ff';
+      ctx.beginPath();
+      ctx.ellipse(x + 5, y + 40, 10, 16, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(x + 49, y + 40, 10, 16, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Feet
+      ctx.beginPath();
+      ctx.ellipse(x + 16, y + 70, 11, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 38, y + 70, 11, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // ===== DRAW SPIKY BLOCK =====
+    function drawSpikyBlock(x, y, w, h) {
+      // Main block
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(x, y + 12, w, h - 12);
+
+      // Darker inner
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(x + 4, y + 16, w - 8, h - 20);
+
+      // Spikes on top
+      ctx.fillStyle = '#a5f3fc';
+      const spikes = 5;
+      const spikeW = w / spikes;
+      for (let i = 0; i < spikes; i++) {
+        ctx.beginPath();
+        ctx.moveTo(x + i * spikeW, y + 12);
+        ctx.lineTo(x + i * spikeW + spikeW / 2, y);
+        ctx.lineTo(x + (i + 1) * spikeW, y + 12);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
     function spawnObstacle() {
-      const width = 40 + Math.random() * 40;
+      const width = 45 + Math.random() * 35;
       obstacles.push({
         x: Math.random() * (canvas.width - width),
-        y: -60,
+        y: -70,
         width: width,
-        height: 40,
-        speed: 3 + difficulty * 0.8
+        height: 50,
+        speed: 3.2 + difficulty * 0.9
       });
     }
 
@@ -156,53 +227,46 @@
       snowflakes.push({
         x: Math.random() * (canvas.width - 30),
         y: -30,
-        size: 20,
-        speed: 2 + Math.random() * 2
+        size: 22,
+        speed: 2 + Math.random() * 2.5
       });
     }
 
     function update() {
       if (!gameRunning) return;
 
-      // Move player
       if (keys['ArrowLeft'] || keys['a'] || keys['A']) player.x -= player.speed;
       if (keys['ArrowRight'] || keys['d'] || keys['D']) player.x += player.speed;
 
-      // Touch control
       if (touchX !== null) {
         const rect = canvas.getBoundingClientRect();
         const scaleX = canvas.width / rect.width;
         const targetX = (touchX - rect.left) * scaleX - player.width / 2;
-        player.x += (targetX - player.x) * 0.2;
+        player.x += (targetX - player.x) * 0.25;
       }
 
-      // Boundaries
       player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
 
-      // Spawn obstacles
-      if (Date.now() - lastObstacle > 900 - difficulty * 50) {
+      if (Date.now() - lastObstacle > 850 - difficulty * 40) {
         spawnObstacle();
         lastObstacle = Date.now();
       }
 
-      // Spawn snowflakes
-      if (Date.now() - lastSnowflake > 1500) {
+      if (Date.now() - lastSnowflake > 1400) {
         spawnSnowflake();
         lastSnowflake = Date.now();
       }
 
-      // Update obstacles
       for (let i = obstacles.length - 1; i >= 0; i--) {
         obstacles[i].y += obstacles[i].speed;
         if (obstacles[i].y > canvas.height) {
           obstacles.splice(i, 1);
-          score += 5;
+          score += 8;
         } else if (collision(player, obstacles[i])) {
           endGame();
         }
       }
 
-      // Update snowflakes
       for (let i = snowflakes.length - 1; i >= 0; i--) {
         snowflakes[i].y += snowflakes[i].speed;
         if (snowflakes[i].y > canvas.height) {
@@ -213,15 +277,14 @@
           width: snowflakes[i].size,
           height: snowflakes[i].size
         })) {
-          score += 20;
+          score += 25;
           snowflakes.splice(i, 1);
         }
       }
 
-      // Increase difficulty
-      difficulty = 1 + score / 200;
+      difficulty = 1 + score / 180;
       scoreEl.textContent = 'Score: ' + Math.floor(score);
-      score += 0.1; // survival points
+      score += 0.12;
     }
 
     function collision(a, b) {
@@ -232,25 +295,20 @@
     }
 
     function draw() {
-      // Clear
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Draw player (Lofi)
-      ctx.font = '50px Arial';
-      ctx.fillText('🧊', player.x, player.y + 45);
+      // Draw Yeti
+      drawYeti(player.x, player.y);
 
-      // Draw obstacles
+      // Draw spiky blocks
       obstacles.forEach(obs => {
-        ctx.fillStyle = '#7dd3fc';
-        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
-        ctx.fillStyle = '#0ea5e9';
-        ctx.fillRect(obs.x + 5, obs.y + 5, obs.width - 10, obs.height - 10);
+        drawSpikyBlock(obs.x, obs.y, obs.width, obs.height);
       });
 
       // Draw snowflakes
       snowflakes.forEach(s => {
-        ctx.font = '24px Arial';
-        ctx.fillText('❄️', s.x, s.y + 20);
+        ctx.font = '26px Arial';
+        ctx.fillText('❄️', s.x, s.y + 22);
       });
     }
 
@@ -278,7 +336,6 @@
       requestAnimationFrame(gameLoop);
     }
 
-    // Start
     lastObstacle = Date.now();
     lastSnowflake = Date.now();
     gameLoop();
